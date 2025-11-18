@@ -1,45 +1,53 @@
-pipeline { 
-    agent any 
+pipeline {
+    agent any
+    environment {
+        // Déclare la variable VERSION ici pour qu'elle soit accessible partout
+        VERSION = "V3.${BUILD_NUMBER}"
+    }
     stages {
-        stage('Build') { 
+        stage('Checkout') {
             steps {
-                withMaven(maven : 'apache-maven-3.6.0'){
-                        sh "mvn clean compile"
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: '*/master']],
+                    extensions: [],
+                    userRemoteConfigs: [[
+                        url: 'https://github.com/SKGE93/HelloWorldMaven.git',
+                        credentialsId: 'toto'
+                    ]]
+                ])
+            }
+        }
+        stage('Build with Maven') {
+            steps {
+                sh "mvn clean install"
+            }
+        }
+    }
+    post {
+        success {
+            echo "Tu as réussi ton build, mais prends pas la confiance ! Création du Git tag ${VERSION}"
+            script {
+                // Configuration git
+                sh """
+                    git config user.email "jenkins@example.com"
+                    git config user.name "Jenkins"
+                    git tag ${VERSION}
+                """
+                // Pousse le tag vers le dépôt distant
+                withCredentials([usernamePassword(
+                    credentialsId: 'toto',
+                    usernameVariable: 'GIT_USERNAME',
+                    passwordVariable: 'GIT_PASSWORD'
+                )]) {
+                    sh """
+                        git push https://${GIT_USERNAME}:${GIT_PASSWORD}@github.com/SKGE93/HelloWorldMaven.git ${VERSION}
+                    """
                 }
             }
         }
-        stage('Test'){
-            steps {
-                withMaven(maven : 'apache-maven-3.6.0'){
-                        sh "mvn test"
-                }
-
-            }
-        }
-        stage('build && SonarQube analysis') {
-            steps {
-                withSonarQubeEnv('sonar.tools.devops.****') {
-                    sh 'sonar-scanner -Dsonar.projectKey=myProject -Dsonar.sources=./src'
-                }
-            }
-        }
-        stage("Quality Gate") {
-            steps {
-                timeout(time: 1, unit: 'HOURS') {
-                    // Parameter indicates whether to set pipeline to UNSTABLE if Quality Gate fails
-                    // true = set pipeline to UNSTABLE, false = don't
-                    // Requires SonarScanner for Jenkins 2.7+
-                    waitForQualityGate abortPipeline: true
-                }
-            }
-			}
-        stage('Deploy') {
-            steps {
-               withMaven(maven : 'apache-maven-3.6.0'){
-                        sh "mvn deploy"
-                }
-
-            }
+        failure {
+            echo "Bruh, t'as échoué..."
         }
     }
 }
