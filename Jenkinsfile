@@ -2,7 +2,7 @@ pipeline {
     agent any
     environment {
         // Déclare la variable VERSION ici pour qu'elle soit accessible partout
-        VERSION = "V3.${BUILD_NUMBER}"
+        VERSION = "V-4.${BUILD_NUMBER}"
     }
     stages {
         stage('Checkout') {
